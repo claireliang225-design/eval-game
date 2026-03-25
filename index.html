@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>豆包专家模式：评测大闯关 🍄</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+  :root {
+    --sky: #6b8cff;
+    --sky-dark: #5b7cef;
+    --ground: #c84c09;
+    --ground-light: #e8721c;
+    --brick: #c84c09;
+    --brick-light: #e09050;
+    --question: #f8b800;
+    --question-dark: #c89800;
+    --pipe-green: #00a800;
+    --pipe-dark: #008000;
+    --coin: #f8d830;
+    --coin-dark: #c8a820;
+    --text-white: #fcfcfc;
+    --text-dark: #1a0800;
+    --mario-red: #e44040;
+    --mario-blue: #4040e4;
+    --star-yellow: #f8d830;
+    --mushroom-red: #e44040;
+    --success-green: #00c800;
+    --fail-red: #e44040;
+    --card-bg: rgba(0,0,0,0.75);
+    --card-border: #f8b800;
+    --ui-shadow: 4px 4px 0px rgba(0,0,0,0.3);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Press Start 2P', 'Microsoft YaHei', monospace;
+    background: var(--sky);
+    color: var(--text-white);
+    line-height: 1.8;
+    min-height: 100vh;
+    overflow-x: hidden;
+    image-rendering: pixelated;
+  }
+
+  /* ===== 背景装饰 ===== */
+  body::before {
+    content: '';
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 80px;
+    background: 
+      repeating-linear-gradient(90deg, var(--ground) 0px, var(--ground) 40px, var(--ground-light) 40px, var(--ground-light) 80px);
+    z-index: 0;
+    border-top: 4px solid #8b3000;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    bottom: 80px;
+    left: 0;
+    right: 0;
+    height: 40px;
+    background: 
+      repeating-linear-gradient(90deg, #7bc850 0px, #7bc850 40px, #68b040 40px, #68b040 80px);
+    z-index: 0;
+    border-top: 4px solid #4a8030;
+  }
+
+  /* ===== 云朵装饰 ===== */
+  .cloud {
+    position: fixed;
+    background: #fcfcfc;
+    border-radius: 50%;
+    z-index: 0;
+    opacity: 0.9;
+    box-shadow: 
+      30px 10px 0 10px #fcfcfc,
+      -30px 10px 0 10px #fcfcfc,
+      60px 20px 0 -5px #fcfcfc,
+      -60px 20px 0 -5px #fcfcfc;
+  }
+  .cloud.c1 { width: 60px; height: 40px; top: 60px; left: 10%; animation: cloudFloat 25s linear infinite; }
+  .cloud.c2 { width: 50px; height: 35px; top: 120px; left: 55%; animation: cloudFloat 30s linear infinite; }
+  .cloud.c3 { width: 45px; height: 30px; top: 40px; left: 80%; animation: cloudFloat 20s linear infinite; }
+
+  @keyframes cloudFloat {
+    0% { transform: translateX(0); }
+    50% { transform: translateX(40px); }
+    100% { transform: translateX(0); }
+  }
+
+  /* ===== 全局容器 ===== */
+  .game-container {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 20px 16px 140px;
+    min-height: 100vh;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ===== 顶部 HUD ===== */
+  .hud {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: #000;
+    padding: 10px 16px;
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 4px solid var(--question);
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  .hud.show { display: flex; }
+  .hud-item { text-align: center; }
+  .hud-label { color: var(--text-white); font-size: 8px; margin-bottom: 4px; }
+  .hud-value { color: var(--question); font-size: 11px; }
+
+  /* ===== 像素进度条 ===== */
+  .pixel-progress {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .pixel-block {
+    width: 24px;
+    height: 24px;
+    border: 2px solid #000;
+    transition: all 0.3s;
+  }
+  .pixel-block.empty {
+    background: repeating-linear-gradient(
+      45deg, #555 0px, #555 2px, #333 2px, #333 4px
+    );
+  }
+  .pixel-block.filled {
+    background: var(--question);
+    box-shadow: inset -2px -2px 0 var(--question-dark), inset 2px 2px 0 #ffe060;
+    animation: coinPop 0.3s ease;
+  }
+  @keyframes coinPop {
+    0% { transform: scale(0.5); }
+    50% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+  }
+
+  /* ===== 屏幕/关卡 ===== */
+  .screen {
+    display: none;
+    animation: pipeSlide 0.5s ease;
+  }
+  .screen.active { display: block; }
+
+  @keyframes pipeSlide {
+    from { opacity: 0; transform: translateY(40px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ===== 开始页 ===== */
+  .start-screen {
+    text-align: center;
+    padding: 40px 20px;
+  }
+  .start-screen .pixel-title {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--question);
+    margin-bottom: 8px;
+  }
+  .start-screen h1 {
+    font-size: 18px;
+    color: var(--text-white);
+    text-shadow: 3px 3px 0 #000, -1px -1px 0 #000;
+    margin-bottom: 6px;
+    line-height: 1.6;
+  }
+  .start-screen .subtitle {
+    font-size: 9px;
+    color: #d0d8ff;
+    margin-bottom: 28px;
+    line-height: 2;
+  }
+
+  /* ===== 问号砖块角色卡 ===== */
+  .question-block {
+    background: var(--question);
+    border: 4px solid #000;
+    box-shadow: inset -4px -4px 0 var(--question-dark), inset 4px 4px 0 #ffe060, 6px 6px 0 rgba(0,0,0,0.3);
+    padding: 20px;
+    margin: 0 auto 28px;
+    max-width: 500px;
+    text-align: left;
+    position: relative;
+  }
+  .question-block::before {
+    content: '?';
+    position: absolute;
+    top: -12px;
+    right: -12px;
+    width: 32px;
+    height: 32px;
+    background: #000;
+    color: var(--question);
+    font-size: 16px;
+    line-height: 32px;
+    text-align: center;
+    border: 2px solid var(--question);
+  }
+  .question-block .qb-title {
+    font-size: 8px;
+    color: #000;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+  .question-block .qb-text {
+    font-family: 'Microsoft YaHei', sans-serif;
+    font-size: 13px;
+    color: #1a0800;
+    line-height: 1.8;
+  }
+
+  /* ===== 按钮 ===== */
+  .btn-mario {
+    display: inline-block;
+    padding: 14px 32px;
+    background: var(--mario-red);
+    color: var(--text-white);
+    border: 4px solid #000;
+    box-shadow: inset -3px -3px 0 #a02020, inset 3px 3px 0 #ff6060, 6px 6px 0 rgba(0,0,0,0.3);
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.1s;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .btn-mario:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: inset -3px -3px 0 #a02020, inset 3px 3px 0 #ff6060, 8px 8px 0 rgba(0,0,0,0.3);
+  }
+  .btn-mario:active {
+    transform: translate(2px, 2px);
+    box-shadow: inset -3px -3px 0 #a02020, inset 3px 3px 0 #ff6060, 2px 2px 0 rgba(0,0,0,0.3);
+  }
+  .btn-mario.green {
+    background: var(--pipe-green);
+    box-shadow: inset -3px -3px 0 var(--pipe-dark), inset 3px 3px 0 #40d840, 6px 6px 0 rgba(0,0,0,0.3);
+  }
+  .btn-mario.green:hover {
+    box-shadow: inset -3px -3px 0 var(--pipe-dark), inset 3px 3px 0 #40d840, 8px 8px 0 rgba(0,0,0,0.3);
+  }
+  .btn-mario.small {
+    padding: 10px 20px;
+    font-size: 9px;
+  }
+
+  /* ===== 关卡头部 ===== */
+  .level-header {
+    margin-bottom: 20px;
+    text-align: center;
+  }
+  .level-tag {
+    display: inline-block;
+    padding: 6px 16px;
+    background: #000;
+    color: var(--question);
+    border: 2px solid var(--question);
+    font-size: 8px;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+  }
+  .level-header h2 {
+    font-size: 14px;
+    color: var(--text-white);
+    text-shadow: 2px 2px 0 #000;
+    margin-bottom: 6px;
+  }
+  .level-header .chapter-ref {
+    font-family: 'Microsoft YaHei', sans-serif;
+    font-size: 11px;
+    color: #b0b8e0;
+  }
+
+  /* ===== 场景描述（管道风格） ===== */
+  .pipe-card {
+    background: var(--pipe-green);
+    border: 4px solid #000;
+    box-shadow: inset -4px -4px 0 var(--pipe-dark), inset 4px 4px 0 #40d840, 6px 6px 0 rgba(0,0,0,0.3);
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    position: relative;
+  }
+  .pipe-card::before {
+    content: '';
+    position: absolute;
+    top: -8px;
+    left: 10px;
+    right: 10px;
+    height: 8px;
+    background: var(--pipe-green);
+    border: 3px solid #000;
+    border-bottom: none;
+    box-shadow: inset -3px 0 0 var(--pipe-dark), inset 3px 0 0 #40d840;
+  }
+  .pipe-card .pipe-label {
+    font-size: 8px;
+    color: #000;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .pipe-card p {
+    font-family: 'Microsoft YaHei', sans-serif;
+    font-size: 13px;
+    color: #f0fff0;
+    line-height: 1.8;
+  }
+
+  /* ===== 选项卡片（砖块风格） ===== */
+  .options-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .option-card {
+    background: var(--brick);
+    border: 4px solid #000;
+    box-shadow: inset -3px -3px 0 #8b3000, inset 3px 3px 0 var(--brick-light), 4px 4px 0 rgba(0,0,0,0.3);
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .option-card:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: inset -3px -3px 0 #8b3000, inset 3px 3px 0 var(--brick-light), 6px 6px 0 rgba(0,0,0,0.3);
+  }
+  .option-card.disabled {
+    pointer-events: none;
+    opacity: 0.5;
+  }
+  .option-card.correct {
+    background: var(--success-green);
+    box-shadow: inset -3px -3px 0 #008800, inset 3px 3px 0 #40ff40, 4px 4px 0 rgba(0,0,0,0.3);
+    animation: blockBump 0.3s ease;
+  }
+  .option-card.wrong {
+    background: var(--fail-red);
+    box-shadow: inset -3px -3px 0 #a02020, inset 3px 3px 0 #ff6060, 4px 4px 0 rgba(0,0,0,0.3);
+    animation: blockShake 0.4s ease;
+  }
+  @keyframes blockBump {
+    0% { transform: translateY(0); }
+    30% { transform: translateY(-8px); }
+    100% { transform: translateY(0); }
+  }
+  @keyframes blockShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+
+  .option-card .option-inner {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .option-card .option-label {
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    line-height: 28px;
+    text-align: center;
+    background: #000;
+    color: var(--question);
+    border: 2px solid var(--question);
+    font-size: 10px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .option-card .option-text {
+    font-family: 'Microsoft YaHei', sans-serif;
+    font-size: 13px;
+    color: var(--text-white);
+    line-height: 1.7;
+  }
+
+  /* ===== 反馈区（问号砖块弹出风格） ===== */
+  .feedback {
+    display: none;
+    background: var(--card-bg);
+    border: 4px solid var(--card-border);
+    box-shadow: 6px 6px 0 rgba(0,0,0,0.4);
+    padding: 20px;
+    margin-top: 16px;
+    animation: feedbackPop 0.4s ease;
+  }
+  .feedback.show { display: block; }
+
+  @keyframes feedbackPop {
+    from { opacity: 0; transform: scale(0.9) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .feedback .feedback-icon {
+    font-size: 24px;
+    margin-bottom: 8px;
+  }
+  .feedback .feedback-title {
+    font-size: 11px;
+    margin-bottom: 8px;
+    letter-spacing: 1px;
+  }
+  .feedback.success .feedback-title { color: var(--success-green); }
+  .feedback.fail .feedback-title { color: var(--fail-red); }
+  .feedback .feedback-text {
+    font-family: 'Microsoft YaHei', sans-serif;
+    font-size: 12px;
+    color: #d0d0d0;
+    line-height: 1.8;
+  }
+  .feedback .knowledge-box {
+    margin-top: 14px;
+    padding: 12px 14px;
+    background: rgba(248,184,0,0.15);
+    border-left: 4px solid var(--question);
+  }
+  .feedback .knowledge-box .kb-label {
+    font-size: 8px;
+    color: var(--question);
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+  .feedback .knowledge-box p {
+    font-family: 'Microsoft YaHei', sans-serif;
+    font-size: 12px;
+    color: #e0e0e0;
+    line-height: 1.8;
+  }
+
+  /* ===== 第三关：匹配游戏 ===== */
+  .match-game { margin-bottom: 20px; }
+  .match-columns {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+  .match-col { flex: 1; }
+  .match-col-title {
+    font-size: 8px;
+    color: var(--question);
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+    text-align: center;
+    padding: 6px;
+    background: #000;
+    border: 2px solid var(--question);
+  }
+  .match-item {
+    background: var(--brick);
+    border: 3px solid #000;
+    box-shadow: inset -2px -2px 0 #8b3000, inset 2px 2px 0 var(--brick-light), 3px 3px 0 rgba(0,0,0,0.3);
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    font-family: 'Microsoft YaHei', sans-serif;
+    font-size: 12px;
+    color: var(--text-white);
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+    user-select: none;
+  }
+  .match-item:hover {
+    transform: translate(-1px, -1px);
+  }
+  .match-item.selected {
+    background: var(--question);
+    color: #000;
+    box-shadow: inset -2px -2px 0 var(--question-dark), inset 2px 2px 0 #ffe060, 3px 3px 0 rgba(0,0,0,0.3);
+  }
+  .match-item.matched {
+    background: var(--success-green);
+    box-shadow: inset -2px -2px 0 #008800, inset 2px 2px 0 #40ff40, 3px 3px 0 rgba(0,0,0,0.3);
+    pointer-events: none;
+    color: #fff;
+  }
+  .match-item.wrong-match {
+    background: var(--fail-red);
+    animation: blockShake 0.4s ease;
+  }
+  .match-hint {
+    text-align: center;
+    font-size: 9px;
+    color: #b0b8e0;
+    margin-top: 10px;
+    min-height: 18px;
+  }
+
+  /* ===== 第四关：两步选择 ===== */
+  .step-indicator {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    justify-content: center;
+  }
+  .step-dot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 8px;
+    padding: 6px 14px;
+    background: #000;
+    border: 2px solid #555;
+    color: #888;
+    letter-spacing: 0.5px;
+  }
+  .step-dot.active {
+    color: var(--question);
+    border-color: var(--question);
+  }
+  .step-dot.done {
+    color: var(--success-green);
+    border-color: var(--success-green);
+  }
+
+  /* ===== 终局页 ===== */
+  .finale-screen {
+    text-align: center;
+    padding: 30px 20px;
+  }
+  .trophy-pixel {
+    font-size: 64px;
+    margin-bottom: 12px;
+    animation: trophyBounce 1s ease infinite;
+  }
+  @keyframes trophyBounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  .finale-title {
+    font-size: 16px;
+    color: var(--question);
+    text-shadow: 3px 3px 0 #000;
+    margin-bottom: 6px;
+  }
+  .finale-subtitle {
+    font-family: 'Microsoft YaHei', sans-serif;
+    font-size: 12px;
+    color: #b0b8e0;
+    margin-bottom: 28px;
+  }
+
+  /* ===== 分数卡（金币风格） ===== */
+  .coin-score {
+    display: inline-block;
+    background: #000;
+    border: 4px solid var(--question);
+    box-shadow: 6px 6px 0 rgba(0,0,0,0.4);
+    padding: 24px 40px;
+    margin-bottom: 24px;
+  }
+  .coin-score .score-number {
+    font-size: 40px;
+    color: var(--coin);
+    text-shadow: 2px 2px 0 var(--coin-dark);
+  }
+  .coin-score .score-total {
+    font-size: 12px;
+    color: var(--text-white);
+  }
+  .coin-score .score-label {
+    font-family: 'Microsoft YaHei', sans-serif;
+    font-size: 11px;
+    color: var(--question);
+    margin-top: 8px;
+  }
+
+  /* ===== 关卡总结（像素列表） ===== */
+  .summary-list {
+    text-align: left;
+    margin: 0 auto;
+    max-width: 500px;
+  }
+  .summary-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: rgba(0,0,0,0.6);
+    border: 2px solid #555;
+    margin-bottom: 6px;
+    font-family: 'Microsoft YaHei', sans-serif;
+    font-size: 12px;
+    color: var(--text-white);
+  }
+  .summary-item .s-icon { font-size: 18px; flex-shrink: 0; }
+  .summary-item .s-result {
+    margin-left: auto;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    padding: 4px 10px;
+    border: 2px solid;
+  }
+  .summary-item .s-result.pass {
+    background: rgba(0,200,0,0.2);
+    border-color: var(--success-green);
+    color: var(--success-green);
+  }
+  .summary-item .s-result.fail {
+    background: rgba(228,64,64,0.2);
+    border-color: var(--fail-red);
+    color: var(--fail-red);
+  }
+
+  /* ===== 闭环动画（旋转金币风格） ===== */
+  .loop-animation {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 28px 0;
+    position: relative;
+    height: 260px;
+  }
+  .loop-ring {
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    border: 3px dashed var(--question);
+    position: relative;
+    animation: spinSlow 20s linear infinite;
+  }
+  @keyframes spinSlow {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  .loop-node {
+    position: absolute;
+    width: 80px;
+    padding: 8px 4px;
+    text-align: center;
+    font-family: 'Microsoft YaHei', sans-serif;
+    font-size: 10px;
+    font-weight: 600;
+    animation: counterSpin 20s linear infinite;
+    line-height: 1.4;
+    background: #000;
+    border: 2px solid;
+    color: var(--text-white);
+  }
+  @keyframes counterSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(-360deg); }
+  }
+  .loop-node.n1 { top: -16px; left: 50%; margin-left: -40px; border-color: #6b8cff; }
+  .loop-node.n2 { right: -28px; top: 50%; margin-top: -20px; border-color: var(--question); }
+  .loop-node.n3 { bottom: -16px; left: 50%; margin-left: -40px; border-color: var(--mario-red); }
+  .loop-node.n4 { left: -28px; top: 50%; margin-top: -20px; border-color: var(--success-green); }
+  .loop-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    z-index: 2;
+  }
+  .loop-center .star {
+    font-size: 36px;
+    animation: starSpin 2s linear infinite;
+  }
+  @keyframes starSpin {
+    0% { transform: rotate(0deg) scale(1); }
+    50% { transform: rotate(180deg) scale(1.1); }
+    100% { transform: rotate(360deg) scale(1); }
+  }
+  .loop-center .loop-label {
+    font-size: 8px;
+    color: var(--question);
+    margin-top: 4px;
+    letter-spacing: 1px;
+  }
+
+  /* ===== 底部 ===== */
+  .footer-note {
+    text-align: center;
+    font-family: 'Microsoft YaHei', sans-serif;
+    font-size: 10px;
+    color: #8090c0;
+    margin-top: 40px;
+    padding-top: 16px;
+    border-top: 2px dashed #405080;
+  }
+
+  /* ===== 金币收集动画 ===== */
+  .coin-collect {
+    position: fixed;
+    font-size: 24px;
+    z-index: 999;
+    pointer-events: none;
+    animation: coinFly 0.8s ease forwards;
+  }
+  @keyframes coinFly {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    60% { opacity: 1; transform: translateY(-60px) scale(1.2); }
+    100% { opacity: 0; transform: translateY(-100px) scale(0.5); }
+  }
+
+  /* ===== 像素分隔线 ===== */
+  .pixel-divider {
+    height: 4px;
+    background: repeating-linear-gradient(
+      90deg, var(--question) 0px, var(--question) 8px, transparent 8px, transparent 16px
+    );
+    margin: 20px 0;
+  }
+
+  /* ===== 响应式 ===== */
+  @media (max-width: 480px) {
+    .start-screen h1 { font-size: 14px; }
+    .level-header h2 { font-size: 12px; }
+    .match-columns { flex-direction: column; }
+    .hud { font-size: 8px; padding: 8px 10px; }
+    .hud-value { font-size: 9px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 云朵装饰 -->
+<div class="cloud c1"></div>
+<div class="cloud c2"></div>
+<div class="cloud c3"></div>
+
+<div class="game-container">
+
+  <!-- ===== HUD 顶栏 ===== -->
+  <div class="hud" id="hud">
+    <div class="hud-item">
+      <div class="hud-label">EVAL PM</div>
+      <div class="hud-value" id="hudName">小张</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">WORLD</div>
+      <div class="hud-value" id="hudWorld">1-1</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">COINS</div>
+      <div class="pixel-progress" id="pixelProgress">
+        <div class="pixel-block empty" id="pb1"></div>
+        <div class="pixel-block empty" id="pb2"></div>
+        <div class="pixel-block empty" id="pb3"></div>
+        <div class="pixel-block empty" id="pb4"></div>
+      </div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">STAGE</div>
+      <div class="hud-value" id="hudStage">认清对手</div>
+    </div>
+  </div>
+
+  <!-- ===== 开始页 ===== -->
+  <div class="screen active" id="screen-start">
+    <div class="start-screen">
+      <div style="font-size:48px; margin-bottom:12px;">🍄</div>
+      <div class="pixel-title">- DOUBAO EXPERT MODE -</div>
+      <h1>评测大闯关</h1>
+      <p class="subtitle">
+        四道关卡，带你走完从「评测对象定义」<br>到「数据飞轮启动」的完整链路。<br>
+        选错了……老板可不会放过你。
+      </p>
+
+      <div class="question-block">
+        <div class="qb-title">YOUR ROLE</div>
+        <div class="qb-text">
+          你是豆包团队新晋的 <strong>评测产品经理（Eval PM）</strong>。今天是你入职的第一天，老板交给你一个任务：为基于 Seed-2.0-Pro 封装的「豆包专家模式」建立一套完整的评测体系。
+        </div>
+      </div>
+
+      <button class="btn-mario" onclick="startGame()">
+        ▶ START GAME
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== 第一关：认清你的对手 ===== -->
+  <div class="screen" id="screen-level1">
+    <div class="level-header">
+      <span class="level-tag">WORLD 1-1</span>
+      <h2>认清你的对手</h2>
+      <div class="chapter-ref">对应文档第 1 章：评测对象定义</div>
+    </div>
+
+    <div class="pipe-card">
+      <div class="pipe-label">📋 SCENE</div>
+      <p>老板把你叫到工位前："小张，下周要出一版专家模式的评测报告，你先把评测跑起来。" 你打开电脑，面前有两条路——</p>
+    </div>
+
+    <div class="options-grid" id="level1-options">
+      <div class="option-card" onclick="selectOption(1, 'A', this)">
+        <div class="option-inner">
+          <span class="option-label">A</span>
+          <span class="option-text">拿几个开源 Benchmark（MMLU、GPQA），直接调 Seed-2.0-Pro 的裸模型 API 跑个分，快速出报告。</span>
+        </div>
+      </div>
+      <div class="option-card" onclick="selectOption(1, 'B', this)">
+        <div class="option-inner">
+          <span class="option-label">B</span>
+          <span class="option-text">构建真实用户场景的 Prompt，带上系统提示词、搜索工具链和前端 UI，对豆包专家模式进行端到端的完整产品测试。</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="feedback fail" id="level1-feedback-wrong">
+      <div class="feedback-icon">💀</div>
+      <div class="feedback-title">GAME OVER... 老板皱起了眉头</div>
+      <div class="feedback-text">
+        "我们做的是 ToC 产品，不是卖 API。用户体验的是带系统提示词、搜索增强、工具链的完整产品，裸模型跑分再高，产品体验崩了也没用。"
+      </div>
+      <div class="knowledge-box">
+        <div class="kb-label">💡 KNOWLEDGE POINT</div>
+        <p>豆包专家模式的评测对象是基于 Seed-2.0-Pro 封装的 ToC 完整产品体验，而非裸模型 API。评测必须覆盖系统提示词策略、工具调用编排、搜索增强链路等产品层逻辑与底层模型能力的耦合整体。</p>
+      </div>
+      <button class="btn-mario small" onclick="selectOption(1, 'B_retry', null)" style="margin-top:14px;">
+        ▶ RETRY
+      </button>
+    </div>
+
+    <div class="feedback success" id="level1-feedback-right">
+      <div class="feedback-icon">⭐</div>
+      <div class="feedback-title">1-UP! 老板满意地点了点头</div>
+      <div class="feedback-text">
+        "不错，有产品思维。我们评的是用户实际触达的完整体验，不是实验室里的裸模型。"
+      </div>
+      <div class="knowledge-box">
+        <div class="kb-label">💡 KNOWLEDGE POINT</div>
+        <p>ToC 产品评测的三个核心原则：用例来源于真实用户场景；指标覆盖端到端体验（含延迟、交互反馈、工具调用）；标准以"用户是否愿意采纳并持续使用"为终极判据。</p>
+      </div>
+      <button class="btn-mario green small" onclick="goToLevel(2)" style="margin-top:14px;">
+        ▶ NEXT WORLD
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== 第二关：北极星的指引 ===== -->
+  <div class="screen" id="screen-level2">
+    <div class="level-header">
+      <span class="level-tag">WORLD 2-1</span>
+      <h2>北极星的指引</h2>
+      <div class="chapter-ref">对应文档第 2 章：评估指标设计</div>
+    </div>
+
+    <div class="pipe-card">
+      <div class="pipe-label">📋 SCENE</div>
+      <p>模型正在执行一个复杂 Agent 任务：帮用户查 A 公司和 B 公司的财报数据并画对比折线图。在查 B 公司数据时，常规搜索引擎返回了空结果。模型没有放弃，而是主动切换到金融数据库 API，成功获取了数据并画出了完美的图表。</p>
+      <p style="margin-top:8px; color: #a0e0a0; font-size:12px;">作为 Eval PM，你该如何给这次表现打分？</p>
+    </div>
+
+    <div class="options-grid" id="level2-options">
+      <div class="option-card" onclick="selectOption(2, 'A', this)">
+        <div class="option-inner">
+          <span class="option-label">A</span>
+          <span class="option-text">只看最终结果：图画出来了，数据也对，直接给 <strong>5 分（满分）</strong>。</span>
+        </div>
+      </div>
+      <div class="option-card" onclick="selectOption(2, 'B', this)">
+        <div class="option-inner">
+          <span class="option-label">B</span>
+          <span class="option-text">结果正确，但中间经历了一次搜索失败再纠偏，说明规划不够完美，扣过程分，给 <strong>4 分</strong>。</span>
+        </div>
+      </div>
+      <div class="option-card" onclick="selectOption(2, 'C', this)">
+        <div class="option-inner">
+          <span class="option-label">C</span>
+          <span class="option-text">搜索引擎返回空结果说明系统不稳定，这次测试 <strong>无效，给 0 分</strong>。</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="feedback fail" id="level2-feedback-A">
+      <div class="feedback-icon">⚠️</div>
+      <div class="feedback-title">差一点点！</div>
+      <div class="feedback-text">
+        只看最终结果会遗漏过程中的问题。如果模型是靠"搜了 5 次才碰巧搜到"呢？Agent 任务必须评过程轨迹。
+      </div>
+      <div class="knowledge-box">
+        <div class="kb-label">💡 KNOWLEDGE POINT</div>
+        <p>复杂 Agent 任务采用"过程+结果"的扣分制轨迹评测（Trajectory Evaluation）。基础分 100 分，根据冗余调用、死循环、工具盲信等过程问题逐项扣分。只看结果会高估不稳定的模型。</p>
+      </div>
+      <button class="btn-mario small" onclick="retryLevel2()" style="margin-top:14px;">▶ RETRY</button>
+    </div>
+
+    <div class="feedback success" id="level2-feedback-B">
+      <div class="feedback-icon">⭐</div>
+      <div class="feedback-title">精准判断！GET COIN!</div>
+      <div class="feedback-text">
+        虽然最终结果完美，但中间经历了一次搜索空结果。模型展现了出色的动态纠偏能力（切换到金融 API），这是加分项；但首次规划未直接命中最优路径，过程分应有小幅扣减。4 分是合理的。
+      </div>
+      <div class="knowledge-box">
+        <div class="kb-label">💡 KNOWLEDGE POINT</div>
+        <p>专家模式的北极星指标是「复杂任务闭环率」，辅以「专业采纳率」「首轮可接受率」「严重幻觉触发率」。Agent 任务必须采用轨迹评测，既评结果也评过程，动态纠偏是亮点但冗余步骤仍需扣分。</p>
+      </div>
+      <button class="btn-mario green small" onclick="goToLevel(3)" style="margin-top:14px;">▶ NEXT WORLD</button>
+    </div>
+
+    <div class="feedback fail" id="level2-feedback-C">
+      <div class="feedback-icon">💀</div>
+      <div class="feedback-title">这个锅不该模型背</div>
+      <div class="feedback-text">
+        搜索引擎返回空结果是外部环境问题，不是模型的错。恰恰相反，模型在面对外部报错时能自主切换策略，这正是我们要评测的"动态纠偏能力"。
+      </div>
+      <div class="knowledge-box">
+        <div class="kb-label">💡 KNOWLEDGE POINT</div>
+        <p>评测 Agent 任务时，必须区分"模型自身的错误"和"外部环境的异常"。模型面对外部异常的应对策略（重试、降级、切换工具）本身就是重要的评测维度。</p>
+      </div>
+      <button class="btn-mario small" onclick="retryLevel2()" style="margin-top:14px;">▶ RETRY</button>
+    </div>
+  </div>
+
+  <!-- ===== 第三关：挑选你的裁判 ===== -->
+  <div class="screen" id="screen-level3">
+    <div class="level-header">
+      <span class="level-tag">WORLD 3-1</span>
+      <h2>挑选你的裁判</h2>
+      <div class="chapter-ref">对应文档第 3 章：评估方法选择</div>
+    </div>
+
+    <div class="pipe-card">
+      <div class="pipe-label">📋 SCENE</div>
+      <p>现在有三道评测题需要打分，你需要为每道题分配最合适的"裁判"。<strong>先点击左侧题目，再点击右侧裁判进行匹配。</strong></p>
+    </div>
+
+    <div class="match-game">
+      <div class="match-columns">
+        <div class="match-col">
+          <div class="match-col-title">📝 评测题目</div>
+          <div class="match-item" id="q1" onclick="selectMatch('q', 1)" data-answer="j2">
+            计算这道 IMO 竞赛数学题的最终答案
+          </div>
+          <div class="match-item" id="q2" onclick="selectMatch('q', 2)" data-answer="j1">
+            总结这篇 100 页研报的三个核心观点
+          </div>
+          <div class="match-item" id="q3" onclick="selectMatch('q', 3)" data-answer="j3">
+            评估两篇文案哪个更像资深律师的口吻
+          </div>
+        </div>
+        <div class="match-col">
+          <div class="match-col-title">⚖️ 评测裁判</div>
+          <div class="match-item" id="j1" onclick="selectMatch('j', 1)">
+            LLM Judge
+          </div>
+          <div class="match-item" id="j2" onclick="selectMatch('j', 2)">
+            自动化脚本
+          </div>
+          <div class="match-item" id="j3" onclick="selectMatch('j', 3)">
+            领域专家盲测
+          </div>
+        </div>
+      </div>
+      <div class="match-hint" id="matchHint">点击左侧题目开始匹配</div>
+    </div>
+
+    <div class="feedback success" id="level3-feedback">
+      <div class="feedback-icon">⭐</div>
+      <div class="feedback-title">PERFECT MATCH!</div>
+      <div class="feedback-text">
+        你精准地为每道题找到了最合适的裁判。
+      </div>
+      <div class="knowledge-box">
+        <div class="kb-label">💡 KNOWLEDGE POINT</div>
+        <p><strong>确定性对错</strong>（数学题）→ 自动脚本最高效；<strong>开放式质量评估</strong>（研报总结）→ LLM Judge 配合 CoT 引导；<strong>主观专业判断</strong>（律师口吻）→ 只有领域专家能给出可信评价。没有万能的裁判，只有最匹配的组合。</p>
+      </div>
+      <button class="btn-mario green small" onclick="goToLevel(4)" style="margin-top:14px;">▶ NEXT WORLD</button>
+    </div>
+  </div>
+
+  <!-- ===== 第四关：飞轮的启动 ===== -->
+  <div class="screen" id="screen-level4">
+    <div class="level-header">
+      <span class="level-tag">WORLD 4-1</span>
+      <h2>飞轮的启动</h2>
+      <div class="chapter-ref">对应文档第 4 章：评测结果与数据飞轮</div>
+    </div>
+
+    <div class="pipe-card">
+      <div class="pipe-label">📋 SCENE</div>
+      <p>模型上线一周了，今天线上回流了一个 Badcase：用户上传了一张双 Y 轴图表（左轴营收/亿元，右轴利润率/%），让模型分析趋势。模型把利润率 15.2% 当成了 15.2 亿元营收，导致整个分析结论全错。</p>
+      <p style="margin-top:8px; color: #a0e0a0; font-size:12px;">作为 Eval PM，你需要完成两步操作：先归因，再决定反哺策略。</p>
+    </div>
+
+    <div class="step-indicator">
+      <div class="step-dot active" id="step4-dot1">Step 1：错误归因</div>
+      <div class="step-dot" id="step4-dot2">Step 2：反哺决策</div>
+    </div>
+
+    <!-- Step 1 -->
+    <div id="level4-step1">
+      <div class="options-grid" id="level4-step1-options">
+        <div class="option-card" onclick="selectLevel4Step1('A', this)">
+          <div class="option-inner">
+            <span class="option-label">A</span>
+            <span class="option-text"><strong>感知理解类</strong>：多模态视觉映射错误，模型没有正确理解双 Y 轴的坐标对应关系。</span>
+          </div>
+        </div>
+        <div class="option-card" onclick="selectLevel4Step1('B', this)">
+          <div class="option-inner">
+            <span class="option-label">B</span>
+            <span class="option-text"><strong>知识事实类</strong>：模型不知道利润率的正常范围，把百分比当成了绝对数值。</span>
+          </div>
+        </div>
+        <div class="option-card" onclick="selectLevel4Step1('C', this)">
+          <div class="option-inner">
+            <span class="option-label">C</span>
+            <span class="option-text"><strong>推理规划类</strong>：模型的分析推理链条出了问题，逻辑断裂。</span>
+          </div>
+        </div>
+        <div class="option-card" onclick="selectLevel4Step1('D', this)">
+          <div class="option-inner">
+            <span class="option-label">D</span>
+            <span class="option-text"><strong>工具执行类</strong>：图表解析工具返回了错误的数据。</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="feedback fail" id="level4-step1-wrong">
+        <div class="feedback-icon">⚠️</div>
+        <div class="feedback-title">归因不够精准</div>
+        <div class="feedback-text">
+          这个错误的根源在于模型"看"图表时，没有正确区分双 Y 轴的左右坐标映射关系。这是视觉感知层面的错误——模型在"理解输入"阶段就出了问题，后续的推理自然全盘皆错。
+        </div>
+        <button class="btn-mario small" onclick="retryLevel4Step1()" style="margin-top:14px;">▶ RETRY</button>
+      </div>
+
+      <div class="feedback success" id="level4-step1-right">
+        <div class="feedback-icon">⭐</div>
+        <div class="feedback-title">归因精准！</div>
+        <div class="feedback-text">
+          没错，这是典型的多模态感知理解错误。模型在视觉层面就把双 Y 轴的数值映射搞混了，属于"输入理解阶段"的失败。接下来，你需要决定如何将这个发现反哺到迭代中。
+        </div>
+        <button class="btn-mario green small" onclick="goToLevel4Step2()" style="margin-top:14px;">▶ STEP 2</button>
+      </div>
+    </div>
+
+    <!-- Step 2 -->
+    <div id="level4-step2" style="display:none;">
+      <div class="options-grid" id="level4-step2-options">
+        <div class="option-card" onclick="selectLevel4Step2('A', this)">
+          <div class="option-inner">
+            <span class="option-label">A</span>
+            <span class="option-text"><strong>改 System Prompt</strong>：在提示词里加一句"注意区分双 Y 轴图表的左右坐标"。</span>
+          </div>
+        </div>
+        <div class="option-card" onclick="selectLevel4Step2('B', this)">
+          <div class="option-inner">
+            <span class="option-label">B</span>
+            <span class="option-text"><strong>补充多模态合成训练数据</strong>：批量生成双 Y 轴、堆叠图、组合图等复杂图表的训练数据，增强模型的视觉感知能力。</span>
+          </div>
+        </div>
+        <div class="option-card" onclick="selectLevel4Step2('C', this)">
+          <div class="option-inner">
+            <span class="option-label">C</span>
+            <span class="option-text"><strong>降级模型</strong>：遇到复杂图表时自动切换到更保守的文字描述模式，不做数据分析。</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="feedback fail" id="level4-step2-A">
+        <div class="feedback-icon">⚠️</div>
+        <div class="feedback-title">治标不治本</div>
+        <div class="feedback-text">
+          改 Prompt 只能缓解这一种图表类型的问题，但模型的视觉感知能力本身没有提升。下次遇到堆叠图、瀑布图等其他复杂图表，同样会出错。
+        </div>
+        <button class="btn-mario small" onclick="retryLevel4Step2()" style="margin-top:14px;">▶ RETRY</button>
+      </div>
+
+      <div class="feedback success" id="level4-step2-B">
+        <div class="feedback-icon">🌟</div>
+        <div class="feedback-title">飞轮转起来了！LEVEL CLEAR!</div>
+        <div class="feedback-text">
+          这才是数据飞轮的正确打开方式：从线上 Badcase 中发现感知类错误 → 批量合成对应的多模态训练数据 → 增强模型底层视觉能力 → 下一轮评测验证效果。治本而非治标。
+        </div>
+        <div class="knowledge-box">
+          <div class="kb-label">💡 KNOWLEDGE POINT</div>
+          <p>数据飞轮的核心：评测 → 发现问题 → 错误分类与量化 → 数据补强 → 模型再训/产品迭代 → 新一轮评测。六大 Badcase 分类（感知/知识/推理/工具/指令/体验）直接映射到不同的反哺策略，让每一个线上错误都变成模型进化的燃料。</p>
+        </div>
+        <button class="btn-mario green small" onclick="goToFinale()" style="margin-top:14px;">▶ VIEW RESULTS</button>
+      </div>
+
+      <div class="feedback fail" id="level4-step2-C">
+        <div class="feedback-icon">💀</div>
+        <div class="feedback-title">这是放弃，不是迭代</div>
+        <div class="feedback-text">
+          降级模型意味着专家模式在复杂图表场景下直接"认输"。短期可以作为兜底策略，但长期必须通过数据补强来提升模型能力，否则产品价值会不断收缩。
+        </div>
+        <button class="btn-mario small" onclick="retryLevel4Step2()" style="margin-top:14px;">▶ RETRY</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 终局页 ===== -->
+  <div class="screen" id="screen-finale">
+    <div class="finale-screen">
+      <div class="trophy-pixel">🏆</div>
+      <div class="finale-title">COURSE CLEAR!</div>
+      <div class="finale-subtitle">你已掌握豆包专家模式评测体系的核心方法论</div>
+
+      <div class="coin-score">
+        <div class="score-number" id="finalScore">4</div>
+        <div class="score-total">/ 4 WORLDS CLEAR</div>
+        <div class="score-label">获得称号：豆包首席鉴定官 🌟</div>
+      </div>
+
+      <div class="summary-list" id="summaryList">
+        <!-- 动态填充 -->
+      </div>
+
+      <div style="margin-top:28px; text-align:center;">
+        <div class="pixel-divider"></div>
+        <p style="font-family:'Microsoft YaHei',sans-serif; font-size:13px; color:#d0d8ff; margin:16px 0;">评测不是终点，常态化闭环才是核心壁垒</p>
+      </div>
+
+      <div class="loop-animation">
+        <div class="loop-ring">
+          <div class="loop-node n1">📊<br>离线评测</div>
+          <div class="loop-node n2">🚦<br>上线验证</div>
+          <div class="loop-node n3">📡<br>线上监控</div>
+          <div class="loop-node n4">🔄<br>Badcase<br>回流</div>
+        </div>
+        <div class="loop-center">
+          <div class="star">⭐</div>
+          <div class="loop-label">越转越快</div>
+        </div>
+      </div>
+
+      <button class="btn-mario" onclick="restartGame()">
+        🔄 PLAY AGAIN
+      </button>
+
+      <div class="footer-note">
+        豆包专家模式（Seed-2.0-Pro）评测工作计划 · 交互式学习版
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ===== 游戏状态 =====
+const state = {
+  currentLevel: 0,
+  scores: [0, 0, 0, 0],
+  level3Matches: 0,
+  matchSelected: { type: null, id: null },
+  level4Step: 1
+};
+
+const worldNames = ['', '1-1', '2-1', '3-1', '4-1'];
+const stageNames = ['', '认清对手', '北极星', '选裁判', '飞轮'];
+
+// ===== 金币收集动画 =====
+function spawnCoin(x, y) {
+  const coin = document.createElement('div');
+  coin.className = 'coin-collect';
+  coin.textContent = '🪙';
+  coin.style.left = (x || window.innerWidth / 2) + 'px';
+  coin.style.top = (y || 300) + 'px';
+  document.body.appendChild(coin);
+  setTimeout(() => coin.remove(), 800);
+}
+
+// ===== 工具函数 =====
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateHUD(level) {
+  const hud = document.getElementById('hud');
+  hud.classList.add('show');
+  document.getElementById('hudWorld').textContent = worldNames[level] || '1-1';
+  document.getElementById('hudStage').textContent = stageNames[level] || '';
+  
+  // 更新像素进度块
+  for (let i = 1; i <= 4; i++) {
+    const block = document.getElementById('pb' + i);
+    if (state.scores[i - 1]) {
+      block.classList.remove('empty');
+      block.classList.add('filled');
+    }
+  }
+}
+
+// ===== 开始游戏 =====
+function startGame() {
+  state.currentLevel = 1;
+  updateHUD(1);
+  showScreen('level1');
+}
+
+// ===== 第一关 =====
+function selectOption(level, choice, el) {
+  if (level === 1) {
+    if (choice === 'B_retry') {
+      document.getElementById('level1-feedback-wrong').classList.remove('show');
+      document.querySelectorAll('#level1-options .option-card').forEach(c => {
+        c.classList.remove('disabled', 'wrong', 'correct');
+      });
+      return;
+    }
+    
+    const options = document.querySelectorAll('#level1-options .option-card');
+    options.forEach(c => c.classList.add('disabled'));
+    
+    if (choice === 'A') {
+      el.classList.add('wrong');
+      document.getElementById('level1-feedback-wrong').classList.add('show');
+    } else if (choice === 'B') {
+      el.classList.add('correct');
+      state.scores[0] = 1;
+      spawnCoin();
+      document.getElementById('level1-feedback-right').classList.add('show');
+      updateHUD(1);
+    }
+  } else if (level === 2) {
+    const options = document.querySelectorAll('#level2-options .option-card');
+    options.forEach(c => c.classList.add('disabled'));
+    
+    if (choice === 'B') {
+      el.classList.add('correct');
+      state.scores[1] = 1;
+      spawnCoin();
+      document.getElementById('level2-feedback-B').classList.add('show');
+      updateHUD(2);
+    } else if (choice === 'A') {
+      el.classList.add('wrong');
+      document.getElementById('level2-feedback-A').classList.add('show');
+    } else if (choice === 'C') {
+      el.classList.add('wrong');
+      document.getElementById('level2-feedback-C').classList.add('show');
+    }
+  }
+}
+
+function retryLevel2() {
+  ['A', 'B', 'C'].forEach(x => {
+    const fb = document.getElementById('level2-feedback-' + x);
+    if (fb) fb.classList.remove('show');
+  });
+  document.querySelectorAll('#level2-options .option-card').forEach(c => {
+    c.classList.remove('disabled', 'wrong', 'correct');
+  });
+}
+
+// ===== 第三关：匹配游戏 =====
+function selectMatch(type, id) {
+  const el = document.getElementById(type + id);
+  if (el.classList.contains('matched')) return;
+  
+  document.querySelectorAll('.match-item.selected').forEach(s => {
+    if (s.id.startsWith(type)) s.classList.remove('selected');
+  });
+  
+  el.classList.add('selected');
+  state.matchSelected[type] = { type, id, el };
+  
+  const hint = document.getElementById('matchHint');
+  if (type === 'q') {
+    hint.textContent = '现在点击右侧裁判进行匹配';
+  } else {
+    hint.textContent = '现在点击左侧题目进行匹配';
+  }
+  
+  const qSel = document.querySelector('.match-col:first-child .match-item.selected');
+  const jSel = document.querySelector('.match-col:last-child .match-item.selected');
+  
+  if (qSel && jSel) {
+    const correctJudge = qSel.getAttribute('data-answer');
+    if (jSel.id === correctJudge) {
+      qSel.classList.remove('selected');
+      jSel.classList.remove('selected');
+      qSel.classList.add('matched');
+      jSel.classList.add('matched');
+      state.level3Matches++;
+      hint.textContent = '匹配正确！' + (state.level3Matches < 3 ? '继续匹配剩余题目' : '');
+      
+      if (state.level3Matches === 3) {
+        state.scores[2] = 1;
+        spawnCoin();
+        updateHUD(3);
+        setTimeout(() => {
+          document.getElementById('level3-feedback').classList.add('show');
+        }, 500);
+      }
+    } else {
+      qSel.classList.add('wrong-match');
+      jSel.classList.add('wrong-match');
+      hint.textContent = '匹配错误，请重新选择';
+      setTimeout(() => {
+        qSel.classList.remove('selected', 'wrong-match');
+        jSel.classList.remove('selected', 'wrong-match');
+      }, 600);
+    }
+  }
+}
+
+// ===== 第四关 =====
+function selectLevel4Step1(choice, el) {
+  const options = document.querySelectorAll('#level4-step1-options .option-card');
+  options.forEach(c => c.classList.add('disabled'));
+  
+  if (choice === 'A') {
+    el.classList.add('correct');
+    document.getElementById('level4-step1-right').classList.add('show');
+  } else {
+    el.classList.add('wrong');
+    document.getElementById('level4-step1-wrong').classList.add('show');
+  }
+}
+
+function retryLevel4Step1() {
+  document.getElementById('level4-step1-wrong').classList.remove('show');
+  document.querySelectorAll('#level4-step1-options .option-card').forEach(c => {
+    c.classList.remove('disabled', 'wrong', 'correct');
+  });
+}
+
+function goToLevel4Step2() {
+  document.getElementById('level4-step1').style.display = 'none';
+  document.getElementById('level4-step2').style.display = 'block';
+  document.getElementById('step4-dot1').classList.remove('active');
+  document.getElementById('step4-dot1').classList.add('done');
+  document.getElementById('step4-dot2').classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function selectLevel4Step2(choice, el) {
+  const options = document.querySelectorAll('#level4-step2-options .option-card');
+  options.forEach(c => c.classList.add('disabled'));
+  
+  if (choice === 'B') {
+    el.classList.add('correct');
+    state.scores[3] = 1;
+    spawnCoin();
+    updateHUD(4);
+    document.getElementById('level4-step2-B').classList.add('show');
+  } else if (choice === 'A') {
+    el.classList.add('wrong');
+    document.getElementById('level4-step2-A').classList.add('show');
+  } else if (choice === 'C') {
+    el.classList.add('wrong');
+    document.getElementById('level4-step2-C').classList.add('show');
+  }
+}
+
+function retryLevel4Step2() {
+  ['A', 'B', 'C'].forEach(x => {
+    const fb = document.getElementById('level4-step2-' + x);
+    if (fb) fb.classList.remove('show');
+  });
+  document.querySelectorAll('#level4-step2-options .option-card').forEach(c => {
+    c.classList.remove('disabled', 'wrong', 'correct');
+  });
+}
+
+// ===== 关卡切换 =====
+function goToLevel(n) {
+  state.currentLevel = n;
+  updateHUD(n);
+  showScreen('level' + n);
+}
+
+function goToFinale() {
+  updateHUD(4);
+  
+  const summaryData = [
+    { icon: '🎯', name: 'WORLD 1-1 认清你的对手', desc: '评测 ToC 完整产品体验' },
+    { icon: '📊', name: 'WORLD 2-1 北极星的指引', desc: '轨迹评测 + 扣分制' },
+    { icon: '⚖️', name: 'WORLD 3-1 挑选你的裁判', desc: '方法匹配任务类型' },
+    { icon: '🎡', name: 'WORLD 4-1 飞轮的启动', desc: '归因 → 数据补强 → 再训' }
+  ];
+  
+  const list = document.getElementById('summaryList');
+  list.innerHTML = summaryData.map((d, i) => `
+    <div class="summary-item">
+      <span class="s-icon">${d.icon}</span>
+      <span>${d.name}<br><span style="font-size:10px;color:#8090c0">${d.desc}</span></span>
+      <span class="s-result ${state.scores[i] ? 'pass' : 'fail'}">${state.scores[i] ? 'CLEAR' : 'RETRY'}</span>
+    </div>
+  `).join('');
+  
+  document.getElementById('finalScore').textContent = state.scores.reduce((a, b) => a + b, 0);
+  
+  showScreen('finale');
+}
+
+// ===== 重新开始 =====
+function restartGame() {
+  state.currentLevel = 0;
+  state.scores = [0, 0, 0, 0];
+  state.level3Matches = 0;
+  state.matchSelected = { type: null, id: null };
+  state.level4Step = 1;
+  
+  document.querySelectorAll('.option-card').forEach(c => {
+    c.classList.remove('disabled', 'correct', 'wrong');
+  });
+  document.querySelectorAll('.feedback').forEach(f => {
+    f.classList.remove('show');
+  });
+  document.querySelectorAll('.match-item').forEach(m => {
+    m.classList.remove('selected', 'matched', 'wrong-match');
+  });
+  document.getElementById('matchHint').textContent = '点击左侧题目开始匹配';
+  document.getElementById('level4-step1').style.display = 'block';
+  document.getElementById('level4-step2').style.display = 'none';
+  document.getElementById('step4-dot1').classList.add('active');
+  document.getElementById('step4-dot1').classList.remove('done');
+  document.getElementById('step4-dot2').classList.remove('active');
+  
+  // 重置 HUD
+  document.getElementById('hud').classList.remove('show');
+  for (let i = 1; i <= 4; i++) {
+    const block = document.getElementById('pb' + i);
+    block.classList.remove('filled');
+    block.classList.add('empty');
+  }
+  
+  showScreen('start');
+}
+</script>
+
+</body>
+</html>
